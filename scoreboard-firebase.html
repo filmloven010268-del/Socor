@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<title>Multi-Sport Scoreboard — Controller & Big Screen</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg-app:#090d16;--bg-panel:#111827;--bg-card:#161f33;--bg-elevated:#1e293b;--border:rgba(148,163,184,.16);--border-strong:rgba(148,163,184,.28);--text-main:#f8fafc;--text-muted:#94a3b8;--accent-blue:#38bdf8;--accent-green:#22c55e;--accent-amber:#f59e0b;--accent-red:#ef4444;--team-a:#3b82f6;--team-b:#f43f5e;--font-display:'Chakra Petch','Noto Sans Thai',sans-serif;--font-body:'Noto Sans Thai',sans-serif;--radius-lg:18px;--radius-md:12px;--radius-sm:8px;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;min-height:100%;background:radial-gradient(circle at top,#131c31 0%,var(--bg-app) 65%);color:var(--text-main);font-family:var(--font-body);touch-action:manipulation}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;background:rgba(15,23,42,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);position:sticky;top:env(safe-area-inset-top,0px);z-index:40}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:700;font-size:1.05rem;letter-spacing:.03em}
+.brand-dot{width:10px;height:10px;border-radius:50%;background:var(--accent-green);box-shadow:0 0 12px var(--accent-green)}
+.sport-tabs{display:flex;flex-wrap:wrap;gap:6px;background:var(--bg-app);padding:4px;border-radius:var(--radius-md);border:1px solid var(--border)}
+.sport-tab{border:none;background:transparent;color:var(--text-muted);font-family:var(--font-body);font-weight:600;font-size:.92rem;padding:8px 14px;border-radius:var(--radius-sm);cursor:pointer;min-height:40px;transition:all .16s ease}
+.sport-tab:hover{color:var(--text-main);background:rgba(255,255,255,.05)}
+.sport-tab.active{background:var(--accent-blue);color:#06101d;font-weight:700}
+.top-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border-strong);background:var(--bg-elevated);color:var(--text-main);font-family:var(--font-body);font-weight:600;font-size:.9rem;padding:9px 14px;min-height:44px;border-radius:var(--radius-sm);cursor:pointer;transition:transform .08s ease,background .15s ease;user-select:none}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent-blue);border-color:var(--accent-blue);color:#06101d;font-weight:700}
+.btn-success{background:var(--accent-green);border-color:var(--accent-green);color:#052e16;font-weight:700}
+.btn-warning{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.45);color:#fcd34d}
+.btn-danger{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.45);color:#fca5a5}
+.btn-touch-lg{min-height:64px;font-size:1.35rem;font-family:var(--font-display);font-weight:700;border-radius:var(--radius-md)}
+.controller-shell{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.9fr);gap:18px;padding:18px;max-width:1520px;margin:0 auto}
+@media(max-width:1060px){.controller-shell{grid-template-columns:1fr}}
+.panel{background:var(--bg-panel);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.panel-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.panel-title{margin:0;font-size:1rem;font-weight:700}
+.teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px}
+@media(max-width:640px){.teams-grid{grid-template-columns:1fr}}
+.team-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px;display:flex;flex-direction:column;gap:12px}
+.team-card.team-a{border-top:4px solid var(--team-a)}.team-card.team-b{border-top:4px solid var(--team-b)}
+.team-identity{display:flex;align-items:center;gap:10px}
+.logo-drop{width:52px;height:52px;border-radius:12px;background:var(--bg-app);border:1px dashed var(--border-strong);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;cursor:pointer;font-size:.72rem;color:var(--text-muted);text-align:center}
+.logo-drop img{width:100%;height:100%;object-fit:contain}
+.team-name-input{flex:1;min-width:0;background:var(--bg-app);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);font-family:var(--font-body);font-size:1rem;font-weight:700;padding:9px 12px}
+.score-stepper{display:grid;grid-template-columns:68px 1fr 78px;align-items:center;gap:10px}
+.score-readout{text-align:center;font-family:var(--font-display);font-size:2.6rem;font-weight:700;line-height:1;background:var(--bg-app);border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 6px}
+.sub-controls-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.88rem}
+.clock-box{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.clock-digits{font-family:var(--font-display);font-size:2.5rem;font-weight:700;letter-spacing:.04em;color:var(--accent-amber)}
+.clock-inputs{display:flex;align-items:center;gap:6px}
+.clock-inputs input{width:58px;background:var(--bg-app);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-main);font-family:var(--font-display);font-size:1rem;font-weight:700;text-align:center;padding:8px 6px}
+.sport-extra-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px 14px}
+.preview-stage{background:#050811;border:1px solid var(--border-strong);border-radius:var(--radius-lg);padding:16px}
+.scoreboard-display{width:100%;background:linear-gradient(160deg,#0f172a 0%,#070b14 100%);border:1px solid rgba(148,163,184,.22);border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.55)}
+.sb-top-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;font-family:var(--font-display)}
+.sb-sport-badge{background:rgba(56,189,248,.15);border:1px solid rgba(56,189,248,.4);color:var(--accent-blue);padding:4px 12px;border-radius:999px;font-size:.85rem;font-weight:700;letter-spacing:.05em}
+.sb-sets-bar{display:flex;align-items:center;gap:12px;background:rgba(15,23,42,.9);border:1px solid var(--border);border-radius:12px;padding:6px 14px}
+.sb-set-pill{font-size:1.05rem;font-weight:700;color:var(--accent-amber)}
+.sb-main-grid{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.sb-team-col{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.sb-logo{width:72px;height:72px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:var(--font-display);font-weight:700;font-size:1.25rem}
+.sb-logo img{width:100%;height:100%;object-fit:contain}
+.sb-team-name{font-size:1.25rem;font-weight:700;word-break:break-word}
+.sb-score{font-family:var(--font-display);font-size:clamp(3rem,7vw,5.2rem);font-weight:700;line-height:1}
+.sb-center-col{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:120px}
+.sb-clock{font-family:var(--font-display);font-size:clamp(1.6rem,3.5vw,2.6rem);font-weight:700;color:var(--accent-amber)}
+.sb-period{font-size:.9rem;font-weight:600;color:var(--text-muted)}
+body.big-screen-mode .topbar,body.big-screen-mode .controller-left{display:none!important}
+body.big-screen-mode .controller-shell{display:flex;align-items:center;justify-content:center;min-height:100vh;max-width:100%;padding:24px}
+body.big-screen-mode .preview-stage{width:100%;max-width:1400px;border:none;background:transparent;padding:0}
+body.big-screen-mode .sb-logo{width:108px;height:108px}
+body.big-screen-mode .sb-team-name{font-size:2rem}
+body.big-screen-mode #previewHeader{display:none}
+.modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.78);display:none;align-items:center;justify-content:center;padding:16px;z-index:60}
+.modal-backdrop.open{display:flex}
+.modal-card{width:100%;max-width:440px;background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:var(--radius-lg);padding:20px}
+.modal-card input{width:100%;margin:10px 0 14px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-app);color:var(--text-main);font-family:var(--font-display);font-size:1.1rem;letter-spacing:.12em}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-dot" id="syncStatusDot"></span><span>SCOREBOARD PRO</span></div>
+  <nav class="sport-tabs" id="sportTabs" aria-label="เลือกชนิดกีฬา">
+    <button type="button" class="sport-tab" data-sport="football">ฟุตบอล</button>
+    <button type="button" class="sport-tab active" data-sport="futsal">ฟุตซอล</button>
+    <button type="button" class="sport-tab" data-sport="sepak-takraw">ตะกร้อ</button>
+    <button type="button" class="sport-tab" data-sport="volleyball">วอลเลย์บอล</button>
+  </nav>
+  <div class="top-actions">
+    <button type="button" class="btn" id="btnSwapTeams">สลับฝั่งทีม</button>
+    <button type="button" class="btn btn-warning" id="btnRoomModal">เชื่อมต่อข้ามเครื่อง</button>
+    <button type="button" class="btn btn-success" id="btnOpenBigScreen">เปิดหน้าจอใหญ่</button>
+    <button type="button" class="btn btn-danger" id="btnResetMatch">รีเซ็ตแมตช์</button>
+  </div>
+</header>
+<main class="controller-shell">
+<section class="controller-left"><div class="panel">
+  <div class="panel-header"><h1 class="panel-title">แผงควบคุมการแข่งขัน (Controller)</h1><span id="connBadge" style="font-size:.85rem;color:var(--text-muted)">โหมดเครื่องเดียว</span></div>
+  <div class="teams-grid">
+    <div class="team-card team-a">
+      <div class="team-identity"><label class="logo-drop" title="อัปโหลดโลโก้ทีม A"><span id="logoPreviewA">โลโก้ A</span><input type="file" id="logoInputA" accept="image/*" hidden /></label><input type="text" class="team-name-input" id="teamNameA" value="ทีมเหย้า (Team A)" aria-label="ชื่อทีม A" /></div>
+      <div class="score-stepper"><button type="button" class="btn btn-danger btn-touch-lg" id="scoreMinusA" aria-label="ลดคะแนนทีม A">−</button><div class="score-readout" id="ctrlScoreA">0</div><button type="button" class="btn btn-primary btn-touch-lg" id="scorePlusA" aria-label="เพิ่มคะแนนทีม A">+</button></div>
+      <div class="sub-controls-row" id="extraTeamA"><span>ฟาวล์รวม: <strong id="ctrlFoulA">0</strong></span><div style="display:flex;gap:6px"><button type="button" class="btn" id="foulMinusA">− ฟาวล์</button><button type="button" class="btn btn-warning" id="foulPlusA">+ ฟาวล์</button></div></div>
+    </div>
+    <div class="team-card team-b">
+      <div class="team-identity"><label class="logo-drop" title="อัปโหลดโลโก้ทีม B"><span id="logoPreviewB">โลโก้ B</span><input type="file" id="logoInputB" accept="image/*" hidden /></label><input type="text" class="team-name-input" id="teamNameB" value="ทีมเยือน (Team B)" aria-label="ชื่อทีม B" /></div>
+      <div class="score-stepper"><button type="button" class="btn btn-danger btn-touch-lg" id="scoreMinusB" aria-label="ลดคะแนนทีม B">−</button><div class="score-readout" id="ctrlScoreB">0</div><button type="button" class="btn btn-primary btn-touch-lg" id="scorePlusB" aria-label="เพิ่มคะแนนทีม B">+</button></div>
+      <div class="sub-controls-row" id="extraTeamB"><span>ฟาวล์รวม: <strong id="ctrlFoulB">0</strong></span><div style="display:flex;gap:6px"><button type="button" class="btn" id="foulMinusB">− ฟาวล์</button><button type="button" class="btn btn-warning" id="foulPlusB">+ ฟาวล์</button></div></div>
+    </div>
+  </div>
+  <div class="clock-box" id="clockSection">
+    <div><div style="font-size:.82rem;color:var(--text-muted)" id="clockModeLabel">เวลานับถอยหลัง (ฟุตซอล)</div><div class="clock-digits" id="ctrlClockDisplay">20:00</div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button type="button" class="btn btn-success" id="btnClockToggle">เริ่ม / หยุด</button><button type="button" class="btn" id="btnClockReset">รีเซ็ตเวลา</button><button type="button" class="btn btn-warning" id="btnBuzzer">ออดหมดเวลา</button></div>
+    <div class="clock-inputs"><input type="number" id="setClockMin" min="0" max="120" value="20" aria-label="ตั้งนาที" /><span>:</span><input type="number" id="setClockSec" min="0" max="59" value="00" aria-label="ตั้งวินาที" /><button type="button" class="btn btn-primary" id="btnApplyClock">ตั้งเวลา</button></div>
+  </div>
+  <div class="sport-extra-bar" id="setSection" style="display:none">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>เซตที่: <strong id="ctrlCurrentSet">1</strong></span><button type="button" class="btn btn-success" id="btnWinSetA">ทีม A ชนะเซต</button><button type="button" class="btn btn-success" id="btnWinSetB">ทีม B ชนะเซต</button><button type="button" class="btn" id="btnUndoSet">ย้อนกลับเซต (Undo)</button></div>
+    <div style="display:flex;gap:8px;align-items:center"><span>เสิร์ฟ:</span><button type="button" class="btn btn-primary" id="btnServeA">ทีม A</button><button type="button" class="btn" id="btnServeB">ทีม B</button></div>
+  </div>
+</div></section>
+<section class="preview-stage" id="bigScreenTarget">
+  <div class="panel-header" id="previewHeader"><span class="panel-title">ภาพแสดงผลหน้าจอใหญ่ (Big Screen)</span><button type="button" class="btn" id="btnFullscreen">เต็มหน้าจอ</button></div>
+  <div class="scoreboard-display">
+    <div class="sb-top-strip">
+      <span class="sb-sport-badge" id="sbSportBadge">FUTSAL</span>
+      <div class="sb-sets-bar" id="sbSetsBar"><span id="sbSetTeamAName">ทีม A</span><span class="sb-set-pill" id="sbSetsScore">0 - 0</span><span id="sbSetTeamBName">ทีม B</span><span style="color:var(--text-muted);font-size:.85rem" id="sbSetNumber">SET 1</span></div>
+      <span id="sbPeriodText" style="color:var(--text-muted);font-weight:600">HALF 1</span>
+    </div>
+    <div class="sb-main-grid">
+      <div class="sb-team-col"><div class="sb-logo" id="sbLogoA">A</div><div class="sb-team-name" id="sbNameA">ทีมเหย้า (Team A)</div><div class="sb-score" id="sbScoreA" style="color:var(--team-a)">0</div><div id="sbExtraA" style="font-size:.9rem;color:var(--text-muted)">FOULS: 0</div></div>
+      <div class="sb-center-col" id="sbCenterClock"><div class="sb-clock" id="sbClock">20:00</div><div class="sb-period" id="sbSubStatus">COUNTDOWN</div></div>
+      <div class="sb-team-col"><div class="sb-logo" id="sbLogoB">B</div><div class="sb-team-name" id="sbNameB">ทีมเยือน (Team B)</div><div class="sb-score" id="sbScoreB" style="color:var(--team-b)">0</div><div id="sbExtraB" style="font-size:.9rem;color:var(--text-muted)">FOULS: 0</div></div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="modal-backdrop" id="roomModal" role="dialog" aria-modal="true" aria-labelledby="roomModalTitle">
+  <div class="modal-card">
+    <h2 id="roomModalTitle" style="margin:0 0 8px;font-size:1.15rem">เชื่อมต่อข้ามเครื่อง (iPad → คอมพิวเตอร์)</h2>
+    <p style="margin:0;font-size:.9rem;color:var(--text-muted)">ใช้รหัสห้องเดียวกันเพื่อส่งคะแนนและเวลาจาก iPad ไปยังเครื่องที่ต่อจอใหญ่</p>
+    <input type="text" id="roomCodeInput" maxlength="8" placeholder="เช่น 4829" />
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="btnGenRoomCode">สุ่มรหัส 4 หลัก</button><button type="button" class="btn btn-primary" id="btnJoinRoom">เชื่อมต่อห้อง</button><button type="button" class="btn btn-danger" id="btnCloseRoomModal">ปิด</button></div>
+  </div>
+</div>
+<script>
+/* ===== firebaseConfig (Firebase Console > Project settings > Your apps) ===== */
+const firebaseConfig={apiKey:"AIzaSyCE5KXCkBlRLGg8bhVlUNfyeIXpVGHq9sI",authDomain:"w120152.firebaseapp.com",projectId:"w120152",storageBucket:"w120152.firebasestorage.app",messagingSenderId:"423114900558",appId:"1:423114900558:web:8d0a972e593ce01489af1f"};
+/* Scoreboard Pro – logic + Firebase sync */
+(() => {
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const IS_SCREEN = params.get('view') === 'screen';
+  const SPORTS = {
+    football:      { label: 'FOOTBALL',    clock: 'up',   mins: 45, secs: 0, fouls: false, cards: true, sets: false, periods: ['HALF 1', 'HALF 2', 'EXTRA 1', 'EXTRA 2'] },
+    futsal:        { label: 'FUTSAL',      clock: 'down', mins: 20, secs: 0, fouls: true,  sets: false, periods: ['HALF 1', 'HALF 2'] },
+    'sepak-takraw':{ label: 'SEPAK TAKRAW',clock: null,   fouls: false, sets: true },
+    volleyball:    { label: 'VOLLEYBALL',  clock: null,   fouls: false, sets: true }
+  };
+  const blankTeam = (name) => ({ name, score: 0, foul: 0, yellow: 0, red: 0, logo: '' });
+  const fresh = (sport = 'futsal') => {
+    const c = SPORTS[sport];
+    return {
+      sport, A: blankTeam('ทีมเหย้า (Team A)'), B: blankTeam('ทีมเยือน (Team B)'),
+      clock: { base: 0, running: false, startedAt: 0, limit: c.clock ? (c.mins * 60 + c.secs) * 1000 : 0 },
+      period: 0, set: 1, setsA: 0, setsB: 0, history: [], serve: 'A', buzz: 0
+    };
+  };
+
+  let S;
+  try { S = JSON.parse(localStorage.getItem('sb_state')) || fresh(); } catch { S = fresh(); }
+
+  /* ---------- room / sync (Firebase Firestore) ---------- */
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  let room = params.get('room') || ls.get('sb_room') || '';
+  const clientId = Math.random().toString(36).slice(2);
+  let db = null, auth = null, ref = null, unsub = null, online = false, gotFirst = false, wTimer = null, lastBuzz = S.buzz;
+
+  function banner(msg) {
+    let b = $('fbBanner');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'fbBanner';
+      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:80;background:#7c2d12;color:#ffedd5;border:1px solid #fb923c;border-radius:12px;padding:10px 14px;font-size:.9rem';
+      b.onclick = () => b.remove(); document.body.appendChild(b);
+    }
+    b.textContent = msg;
+  }
+  function setBadge() {
+    const dot = $('syncStatusDot'), badge = $('connBadge');
+    const c = online ? 'var(--accent-green)' : (room ? 'var(--accent-amber)' : 'var(--accent-red)');
+    if (dot) { dot.style.background = c; dot.style.boxShadow = '0 0 12px ' + c; }
+    if (badge) badge.textContent = room ? (online ? `ห้อง ${room} · ออนไลน์` : `ห้อง ${room} · กำลังเชื่อมต่อ…`) : 'โหมดเครื่องเดียว';
+  }
+  function initFirebase() {
+    if (db) return true;
+    if (!window.firebase) { banner('โหลด Firebase ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต'); return false; }
+    if (/วางที่นี่/.test(firebaseConfig.apiKey)) { banner('ยังไม่ได้ใส่ firebaseConfig ในส่วนต้นของสคริปต์'); return false; }
+    firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore();
+    return true;
+  }
+  /* write current state to the room (debounced). Clock is sent as "elapsed now" so devices with different clocks agree */
+  function push() {
+    if (!ref || IS_SCREEN) return;
+    clearTimeout(wTimer);
+    wTimer = setTimeout(() => {
+      const c = S.clock;
+      const s = JSON.stringify({ ...S, clock: { ...c, base: elapsed(), startedAt: c.running ? Date.now() : 0 } });
+      ref.set({ s, by: clientId, t: firebase.firestore.FieldValue.serverTimestamp() })
+        .catch(e => { console.error(e); banner('บันทึกขึ้นคลาวด์ไม่ได้: ตรวจสอบกฎ Firestore ของ scoreboards/{room}'); });
+    }, 80);
+  }
+  function applyRemote(st) {
+    if (!gotFirst) { gotFirst = true; lastBuzz = st.buzz; }   // don't beep for old buzzes when joining
+    S = st;
+    if (S.clock.running) S.clock.startedAt = Date.now();      // re-anchor to this device's clock
+    try { localStorage.setItem('sb_state', JSON.stringify(S)); } catch {}
+    render();
+  }
+  async function connect() {
+    if (unsub) { unsub(); unsub = null; }
+    ref = null; online = false; gotFirst = false; setBadge();
+    if (!room || !initFirebase()) return;
+    try { if (!auth.currentUser) await auth.signInAnonymously(); }
+    catch (e) { console.error(e); banner('ต้องเปิด Authentication > Sign-in method > Anonymous ใน Firebase ก่อน'); return; }
+    ref = db.collection('scoreboards').doc(room);
+    unsub = ref.onSnapshot(snap => {
+      online = !snap.metadata.fromCache; setBadge();
+      if (snap.metadata.hasPendingWrites) return;
+      const d = snap.data();
+      if (!d || !d.s) { gotFirst = true; push(); return; }   // new room: publish what this device has
+      if (d.by === clientId) return;
+      try { applyRemote(JSON.parse(d.s)); } catch (e) { console.error(e); }
+    }, err => { console.error(err); online = false; setBadge(); banner('อ่านข้อมูลไม่ได้: ตรวจสอบกฎ Firestore ของ scoreboards/{room} และการเปิด Anonymous'); });
+  }
+
+  /* ---------- clock ---------- */
+  const elapsed = () => S.clock.base + (S.clock.running ? Date.now() - S.clock.startedAt : 0);
+  function shownMs() {
+    const c = SPORTS[S.sport];
+    if (!c.clock) return 0;
+    return c.clock === 'down' ? Math.max(0, S.clock.limit - elapsed()) : elapsed();
+  }
+  const fmt = ms => {
+    const t = Math.floor(ms / 1000);
+    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  };
+
+  /* ---------- buzzer ---------- */
+  let actx = null;
+  document.addEventListener('pointerdown', () => { if (!actx) try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }, { once: true });
+  function beep() {
+    if (!actx) return;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.25;
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 1.2);
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    const c = SPORTS[S.sport];
+    document.querySelectorAll('.sport-tab').forEach(b => b.classList.toggle('active', b.dataset.sport === S.sport));
+    for (const k of ['A', 'B']) {
+      const t = S[k];
+      if (document.activeElement !== $('teamName' + k)) $('teamName' + k).value = t.name;
+      $('ctrlScore' + k).textContent = t.score;
+      $('ctrlFoul' + k).textContent = t.foul;
+      $('sbScore' + k).textContent = t.score;
+      $('sbName' + k).textContent = t.name;
+      $('sbSetTeam' + k + 'Name').textContent = t.name;
+      $('extraTeam' + k).style.display = c.fouls ? '' : 'none';
+      const y = t.yellow || 0, r = t.red || 0;
+      $('ctrlYellow' + k).textContent = y; $('ctrlRed' + k).textContent = r;
+      $('cardsTeam' + k).style.display = c.cards ? '' : 'none';
+      $('sbExtra' + k).innerHTML = c.cards
+        ? `<span class="sb-cards"><span class="sb-card-item${y ? '' : ' dim'}"><i class="card-ico card-y"></i>${y}</span><span class="sb-card-item${r ? '' : ' dim'}"><i class="card-ico card-r"></i>${r}</span></span>`
+        : c.fouls ? 'FOULS: ' + t.foul : (c.sets && S.serve === k ? '● SERVE' : '');
+      const logo = $('sbLogo' + k);
+      logo.innerHTML = t.logo ? `<img src="${t.logo}" alt="">` : k;
+      $('logoPreview' + k).innerHTML = t.logo ? `<img src="${t.logo}" alt="" style="width:52px;height:52px;object-fit:contain">` : 'โลโก้ ' + k;
+    }
+    $('sbSportBadge').textContent = c.label;
+    $('clockSection').style.display = c.clock ? '' : 'none';
+    $('setSection').style.display = c.sets ? '' : 'none';
+    $('sbSetsBar').style.display = c.sets ? '' : 'none';
+    $('sbCenterClock').style.visibility = c.clock ? 'visible' : 'hidden';
+    $('sbPeriodText').textContent = c.periods ? c.periods[S.period % c.periods.length] : (c.sets ? '' : '');
+    $('clockModeLabel').textContent = c.clock === 'down' ? 'เวลานับถอยหลัง' : 'เวลานับขึ้น';
+    $('sbSubStatus').textContent = c.clock === 'down' ? 'COUNTDOWN' : 'MATCH TIME';
+    $('sbSetsScore').textContent = `${S.setsA} - ${S.setsB}`;
+    $('sbSetNumber').textContent = 'SET ' + S.set;
+    $('ctrlCurrentSet').textContent = S.set;
+    $('btnServeA').className = 'btn' + (S.serve === 'A' ? ' btn-primary' : '');
+    $('btnServeB').className = 'btn' + (S.serve === 'B' ? ' btn-primary' : '');
+    tick();
+    if (S.buzz !== lastBuzz) { lastBuzz = S.buzz; beep(); }
+  }
+  function tick() {
+    const s = fmt(shownMs());
+    $('ctrlClockDisplay').textContent = s; $('sbClock').textContent = s;
+    const c = SPORTS[S.sport];
+    if (!IS_SCREEN && c.clock === 'down' && S.clock.running && shownMs() === 0) {
+      S.clock.base = S.clock.limit; S.clock.running = false; S.buzz++; commit();
+    }
+  }
+  setInterval(tick, 200);
+
+  function commit() {
+    try { localStorage.setItem('sb_state', JSON.stringify(S)); } catch {}
+    render(); push();
+  }
+
+  /* ---------- actions ---------- */
+  const on = (id, fn, ev = 'click') => $(id).addEventListener(ev, fn);
+  const bump = (k, f, d) => { S[k][f] = Math.max(0, (S[k][f] || 0) + d); commit(); };
+
+  function setSport(sport) {
+    const keepNames = [S.A.name, S.B.name], logos = [S.A.logo, S.B.logo];
+    S = fresh(sport); S.A.name = keepNames[0]; S.B.name = keepNames[1]; S.A.logo = logos[0]; S.B.logo = logos[1];
+    const c = SPORTS[sport];
+    if (c.clock) { $('setClockMin').value = c.mins; $('setClockSec').value = '00'; }
+    commit();
+  }
+
+  function resizeLogo(file, cb) {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const sz = 160, cv = document.createElement('canvas'), k = Math.min(1, sz / Math.max(img.width, img.height));
+        cv.width = img.width * k; cv.height = img.height * k;
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        cb(cv.toDataURL('image/png'));
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  }
+
+  function winSet(k) {
+    S.history.push(JSON.stringify({ a: S.A.score, b: S.B.score, sa: S.setsA, sb: S.setsB, set: S.set, serve: S.serve }));
+    S['sets' + k]++; S.set++; S.A.score = 0; S.B.score = 0; commit();
+  }
+
+  function joinRoom(code) {
+    room = code.trim();
+    ls.set('sb_room', room);
+    const u = new URL(location.href); u.searchParams.set('room', room); history.replaceState(null, '', u);
+    connect();
+  }
+
+  function init() {
+    const st = document.createElement('style');
+    st.textContent = `.card-ico{display:inline-block;width:.8em;height:1.1em;border-radius:2px;vertical-align:-.15em;margin-right:.35em}
+.card-y{background:#facc15}.card-r{background:#ef4444}
+.sb-cards{display:inline-flex;gap:18px;font-family:var(--font-display);font-weight:700;font-size:1.5rem;color:var(--text-main)}
+.sb-card-item.dim{opacity:.3}
+body.big-screen-mode .sb-cards{font-size:2.2rem}`;
+    document.head.appendChild(st);
+    for (const k of ['A', 'B']) {
+      const row = document.createElement('div');
+      row.className = 'sub-controls-row'; row.id = 'cardsTeam' + k;
+      row.innerHTML = `
+        <span><i class="card-ico card-y"></i>ใบเหลือง: <strong id="ctrlYellow${k}">0</strong></span>
+        <div style="display:flex;gap:6px"><button type="button" class="btn" id="yellowMinus${k}">−</button><button type="button" class="btn btn-warning" id="yellowPlus${k}">+ ใบเหลือง</button></div>
+        <span><i class="card-ico card-r"></i>ใบแดง: <strong id="ctrlRed${k}">0</strong></span>
+        <div style="display:flex;gap:6px"><button type="button" class="btn" id="redMinus${k}">−</button><button type="button" class="btn btn-danger" id="redPlus${k}">+ ใบแดง</button></div>`;
+      $('extraTeam' + k).after(row);
+    }
+    if (IS_SCREEN) document.body.classList.add('big-screen-mode');
+    else {
+      /* extra control: next period */
+      const nb = document.createElement('button');
+      nb.type = 'button'; nb.className = 'btn'; nb.textContent = 'ช่วงถัดไป'; nb.id = 'btnNextPeriod';
+      $('btnBuzzer').parentNode.appendChild(nb);
+      on('btnNextPeriod', () => { S.period++; commit(); });
+    }
+
+    document.querySelectorAll('.sport-tab').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.sport !== S.sport && (S.A.score || S.B.score) && !confirm('เปลี่ยนชนิดกีฬาจะล้างคะแนน ต้องการต่อหรือไม่?')) return;
+      setSport(b.dataset.sport);
+    }));
+
+    for (const k of ['A', 'B']) {
+      on('scorePlus' + k, () => bump(k, 'score', 1));
+      on('scoreMinus' + k, () => bump(k, 'score', -1));
+      on('foulPlus' + k, () => bump(k, 'foul', 1));
+      on('foulMinus' + k, () => bump(k, 'foul', -1));
+      on('yellowPlus' + k, () => bump(k, 'yellow', 1));
+      on('yellowMinus' + k, () => bump(k, 'yellow', -1));
+      on('redPlus' + k, () => bump(k, 'red', 1));
+      on('redMinus' + k, () => bump(k, 'red', -1));
+      on('teamName' + k, e => { S[k].name = e.target.value; commit(); }, 'input');
+      on('logoInput' + k, e => { const f = e.target.files[0]; if (f) resizeLogo(f, d => { S[k].logo = d; commit(); }); }, 'change');
+      on('btnWinSet' + k, () => winSet(k));
+      on('btnServe' + k, () => { S.serve = k; commit(); });
+    }
+    on('btnUndoSet', () => {
+      const h = S.history.pop(); if (!h) return;
+      const p = JSON.parse(h); Object.assign(S, { setsA: p.sa, setsB: p.sb, set: p.set, serve: p.serve });
+      S.A.score = p.a; S.B.score = p.b; commit();
+    });
+
+    on('btnSwapTeams', () => { [S.A, S.B] = [S.B, S.A]; [S.setsA, S.setsB] = [S.setsB, S.setsA]; S.serve = S.serve === 'A' ? 'B' : 'A'; commit(); });
+    on('btnResetMatch', () => { if (confirm('รีเซ็ตแมตช์ทั้งหมด?')) { const a = S.A, b = S.B; S = fresh(S.sport); S.A.name = a.name; S.B.name = b.name; S.A.logo = a.logo; S.B.logo = b.logo; commit(); } });
+
+    on('btnClockToggle', () => {
+      if (S.clock.running) { S.clock.base = elapsed(); S.clock.running = false; }
+      else { S.clock.startedAt = Date.now(); S.clock.running = true; }
+      commit();
+    });
+    on('btnClockReset', () => { S.clock.base = 0; S.clock.running = false; commit(); });
+    on('btnBuzzer', () => { S.buzz++; commit(); });
+    on('btnApplyClock', () => {
+      const m = +$('setClockMin').value || 0, s = +$('setClockSec').value || 0, ms = (m * 60 + s) * 1000;
+      if (SPORTS[S.sport].clock === 'down') { S.clock.limit = ms; S.clock.base = 0; }
+      else S.clock.base = ms;
+      S.clock.running = false; commit();
+    });
+
+    on('btnFullscreen', () => { const el = $('bigScreenTarget'); document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.(); });
+
+    /* room modal */
+    const modal = $('roomModal');
+    on('btnRoomModal', () => { $('roomCodeInput').value = room; modal.classList.add('open'); });
+    on('btnCloseRoomModal', () => modal.classList.remove('open'));
+    on('btnGenRoomCode', () => { $('roomCodeInput').value = String(Math.floor(1000 + Math.random() * 9000)); });
+    on('btnJoinRoom', () => { const v = $('roomCodeInput').value.trim(); if (v) { joinRoom(v); modal.classList.remove('open'); } });
+    on('btnOpenBigScreen', () => {
+      if (!room) joinRoom(String(Math.floor(1000 + Math.random() * 9000)));
+      const w = window.open(`${location.pathname}?view=screen&room=${room}`, '_blank');
+      if (!w) { /* popup blocked: show the big screen in this page instead */
+        document.body.classList.add('big-screen-mode');
+        if (!$('btnBackCtrl')) {
+          const b = document.createElement('button');
+          b.id = 'btnBackCtrl'; b.type = 'button'; b.className = 'btn'; b.textContent = '← กลับแผงควบคุม';
+          b.style.cssText = 'position:fixed;top:12px;left:12px;z-index:70';
+          b.onclick = () => { document.body.classList.remove('big-screen-mode'); b.remove(); };
+          document.body.appendChild(b);
+        }
+      }
+    });
+
+    render(); connect();
+  }
+  init();
+})();
+
+</script>
+</body>
+</html>
